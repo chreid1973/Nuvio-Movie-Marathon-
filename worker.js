@@ -9,7 +9,7 @@ const films = [
   { title: 'Long Test Clip 3' },
 ];
 const manifest = {
-  id: 'ca.3hpm.movie-marathon.test', version: '0.3.1',
+  id: 'ca.3hpm.movie-marathon.test', version: '0.3.2',
   name: '3HPM Movie Marathon (POC)',
   description: 'Three full-length sample videos presented as a virtual series to test sequential autoplay.',
   types: ['series'], resources: ['catalog', {name:'meta',types:['series'],idPrefixes:[ID]}, {name:'stream',types:['series'],idPrefixes:[ID]}],
