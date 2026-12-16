@@ -7,7 +7,7 @@ const films = [
   { title: 'Long Test Clip 3' },
 ];
 const manifest = {
-  id: 'ca.3hpm.movie-marathon.test', version: '0.1.2',
+  id: 'ca.3hpm.movie-marathon.test', version: '0.2.0',
   name: '3HPM Movie Marathon (POC)',
   description: 'Three full-length sample videos presented as a virtual series to test sequential autoplay.',
   types: ['series'], resources: ['catalog', {name:'meta',types:['series'],idPrefixes:[ID]}, {name:'stream',types:['series'],idPrefixes:[ID]}],
@@ -21,10 +21,47 @@ const meta = {
   videos: films.map((f,i)=>({id:`${ID}:1:${i+1}`,title:f.title,season:1,episode:i+1,released:'2020-01-01T00:00:00.000Z'})),
 };
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, OPTIONS','Access-Control-Allow-Headers':'*','Cache-Control':'no-store'}});}
-export default {async fetch(request){
+
+const PRIVATE_ID='3hpm-marathon-movies';
+async function privateQueue(request,env,path){
+  const parts=path.split('/');
+  if(!/^[A-Za-z0-9_-]{32,128}$/.test(env.MARATHON_KEY||'') || parts[2]!==env.MARATHON_KEY)return json({error:'Not found'},404);
+  const route='/'+parts.slice(3).join('/');
+  let queue,provider;
+  try {
+    queue=JSON.parse(env.MOVIE_QUEUE_JSON||'[]');
+    if(!Array.isArray(queue)||queue.length<2||queue.length>50||!queue.every(m=>m&&/^tt[0-9]{7,12}$/.test(m.imdbId)&&typeof m.title==='string'&&m.title.length>0&&m.title.length<=200))throw Error();
+    provider=new URL(env.STREAM_PROVIDER_MANIFEST);
+    if(provider.protocol!=='https:'||provider.username||provider.password||!provider.pathname.endsWith('/manifest.json')||provider.search||provider.hash)throw Error();
+  }catch{return json({error:'Private queue configuration incomplete or invalid'},503);}
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(queue)));
+  const id=PRIVATE_ID+'-'+Array.from(new Uint8Array(bytes)).slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const name='My Movie Marathon';
+  const summary={id,type:'series',name,description:'Your ordered movie queue.'};
+  if(route==='/manifest.json')return json({id:'ca.3hpm.movie-marathon.private',version:'0.2.0',name:'3HPM Movie Marathon (Private)',description:'Play authorized movie streams in playlist order.',types:['series'],resources:['catalog',{name:'meta',types:['series'],idPrefixes:[PRIVATE_ID]},{name:'stream',types:['series'],idPrefixes:[PRIVATE_ID]}],catalogs:[{type:'series',id:'movie-queue',name}],idPrefixes:[PRIVATE_ID]});
+  if(route==='/catalog/series/movie-queue.json')return json({metas:[summary]});
+  if(route==='/meta/series/'+id+'.json')return json({meta:{...summary,videos:queue.map((m,i)=>({id:id+':1:'+(i+1),season:1,episode:i+1,title:m.title, ...(typeof m.thumbnail==='string'&&m.thumbnail.startsWith('https://')?{thumbnail:m.thumbnail}:{})}))}});
+  const index=queue.findIndex((_,i)=>route==='/stream/series/'+id+':1:'+(i+1)+'.json');
+  if(index<0)return route.startsWith('/stream/')?json({streams:[]}):json({error:'Not found'},404);
+  const movie=queue[index];
+  provider.pathname=provider.pathname.slice(0,-'manifest.json'.length)+'stream/movie/'+movie.imdbId+'.json';
+  try{
+    const response=await fetch(provider.toString(),{redirect:'error',signal:AbortSignal.timeout(20000),headers:{Accept:'application/json'}});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    const streams=(Array.isArray(data.streams)?data.streams:[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==='https:'&&!u.username&&!u.password;}catch{return false;}}).slice(0,50).map(s=>({
+      ...s,behaviorHints:{...s.behaviorHints,bingeGroup:'3hpm-movies:'+ (typeof s.behaviorHints?.bingeGroup==='string'?s.behaviorHints.bingeGroup:'default')}
+    }));
+    console.log(JSON.stringify({event:'private_movie_resolution',episode:index+1,count:streams.length}));
+    return json({streams});
+  }catch{console.log(JSON.stringify({event:'private_movie_resolution_failed',episode:index+1}));return json({streams:[]});}
+}
+
+export default {async fetch(request,env){
   if(request.method==='OPTIONS')return json({});
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   const path=decodeURIComponent(new URL(request.url).pathname);
+  if(path.startsWith('/private/'))return privateQueue(request,env,path);
   if(path==='/manifest.json')return json(manifest);
   if(path===`/catalog/series/${CATALOG}.json` || path.startsWith(`/catalog/series/${CATALOG}/`))return json({metas:[{id:meta.id,type:meta.type,name:meta.name,poster:meta.poster,posterShape:meta.posterShape,description:meta.description}]});
   if(path===`/meta/series/${ID}.json`)return json({meta});
