@@ -1,21 +1,16 @@
-# 3HPM Movie Marathon v0.2.0
+# 3HPM Movie Marathon v0.3.0
 
-Experimental standalone Nuvio add-on. The public /manifest.json retains the validated long-video autoplay test.
+Private beta playlist generator: https://nuvio-movie-marathon.the-geek.workers.dev/
 
-## Private movie queue
+Deploy main with npx wrangler deploy. Wrangler provisions the SQLite Durable Object binding PLAYLISTS and migration v1. The existing /manifest.json remains the long-video autoplay proof of concept.
 
-Deploy the existing repository main branch to the nuvio-movie-marathon Worker. In Cloudflare Worker Settings > Variables and Secrets, add these runtime bindings as secrets (not build variables):
+In Cloudflare Worker Settings > Variables and Secrets (runtime), configure:
+- BUILDER_KEY (secret): random high-entropy URL-safe string of 32+ characters. It gates creation and search and derives the storage encryption key. Do not distribute it publicly or rotate it without migrating/deleting existing playlists.
+- TMDB_TOKEN (secret): TMDB API Read Access Token (v4 bearer token).
+- PROVIDER_HOSTS (text): comma-separated exact trusted provider hostnames, no scheme or path. Only authorized HTTPS Stremio-compatible movie stream providers are supported. Review each host before allowing it.
 
-- MARATHON_KEY: a unique random URL-safe secret, at least 32 characters (letters, digits, underscore, hyphen).
-- STREAM_PROVIDER_MANIFEST: your authorized HTTPS Stremio-compatible movie stream add-on manifest URL, ending in /manifest.json without a query or fragment.
-- MOVIE_QUEUE_JSON: ordered JSON array of 2–50 movies, each with imdbId and title; optional HTTPS thumbnail.
+Open the builder, enter the beta key, name the playlist, search for movies, add 2–30 and reorder, enter the configured provider manifest ending in /manifest.json, then generate. Install the unique manifest URL in Nuvio. Save the separate deletion key. The browser offers deletion immediately after generation; later deletion uses DELETE on the manifest path with /delete replacing /manifest.json and X-Manage-Key containing the deletion key.
 
-Example queue (use only streams you are authorized to watch):
+Each playlist is independent and immutable in this version; create a new one to reorder after installation. Provider URL is encrypted at rest with AES-GCM. Anyone holding the install URL can request metadata and playback links. Keep install URL, deletion key and provider credentials private. Cloudflare request logs and Nuvio sync may expose URLs to authorized operators; review retention. Public signup, abuse controls, retention/expiry and independent security review are not implemented. Do not expose the beta key publicly. No native TorBox Instant mapping or movie scrobbling yet. HTTPS direct streams only; IP-bound URLs and provider redirects may fail. Use only streams you are authorized to watch.
 
-    [{"imdbId":"tt0078748","title":"Alien"},{"imdbId":"tt0090605","title":"Aliens"}]
-
-Install https://nuvio-movie-marathon.the-geek.workers.dev/private/YOUR_KEY/manifest.json in Nuvio. Do not share this bearer URL, provider URL, secrets or screenshots containing them. Anyone holding the private manifest key can request the configured queue and playback links. Cloudflare request logs and Nuvio sync may contain the private URL; review access and retention before enabling logging. Rotate the key if exposed.
-
-The Worker maps virtual episodes to movie IMDb IDs and requests /stream/movie/ID.json from the configured provider. Only direct HTTPS stream URLs are returned; provider behavior hints are retained, with namespaced binge groups. IP-bound streams, redirects on the provider API, unsupported stream types and providers requiring extra authentication may not work. Movie scrobbling is not implemented. This is a single private queue, not a public playlist builder. Changing the queue changes its virtual series ID.
-
-The public long-video test is unaffected by secrets. Real movie playback and deployment of v0.2.0 are not yet verified.
+The previous /private/ path is preserved for legacy manual setup. No changes to the Nuvio Library Catalog repo. Live deployment, generator functionality and real-movie autoplay remain unverified.
