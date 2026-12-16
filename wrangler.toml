@@ -2,3 +2,16 @@ name = "nuvio-movie-marathon"
 main = "worker.js"
 compatibility_date = "2026-06-01"
 workers_dev = true
+
+keep_vars = true
+
+[[durable_objects.bindings]]
+name = "PLAYLISTS"
+class_name = "MarathonPlaylist"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MarathonPlaylist"]
+
+[observability]
+enabled = false
