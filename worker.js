@@ -59,7 +59,24 @@ async function privateQueue(request,env,path){
   }catch{console.log(JSON.stringify({event:'private_movie_resolution_failed',episode:index+1}));return json({streams:[]});}
 }
 
+
+const collectionId='3hpm-marathon-collection-test';
+const collectionMovies=[
+ {id:'tt0078748',type:'movie',name:'Alien',title:'Alien',releaseInfo:'1979',season:1,episode:1},
+ {id:'tt0090605',type:'movie',name:'Aliens',title:'Aliens',releaseInfo:'1986',season:1,episode:2},
+ {id:'tt0103644',type:'movie',name:'Alien 3',title:'Alien 3',releaseInfo:'1992',season:1,episode:3}
+];
+function collectionTest(path){
+ const route=path.slice('/collection-test'.length);
+ const summary={id:collectionId,type:'collection',name:'Movie Marathon Collection Test',description:'Three movies with original IMDb IDs. Uses installed movie sources.',poster:'https://images.metahub.space/poster/medium/tt0078748/img'};
+ if(route==='/manifest.json')return json({id:'ca.3hpm.marathon.collection.test',version:'0.1.0',name:'3HPM Marathon Collection Test',description:summary.description,types:['collection'],resources:['catalog',{name:'meta',types:['collection'],idPrefixes:[collectionId]}],idPrefixes:[collectionId],catalogs:[{type:'collection',id:'marathon-collection',name:'Movie Marathon Collection Test'}]});
+ if(route==='/catalog/collection/marathon-collection.json')return json({metas:[summary]});
+ if(route==='/meta/collection/'+collectionId+'.json')return json({meta:{...summary,collection:collectionMovies,videos:collectionMovies}});
+ return json({error:'Not found'},404);
+}
+
 export default {async fetch(request,env){
+  if(new URL(request.url).pathname.startsWith('/collection-test/')){if(request.method==='OPTIONS')return json({});if(request.method!=='GET')return json({error:'Method not allowed'},405);return collectionTest(decodeURIComponent(new URL(request.url).pathname));}
   const built=await builder(request,env);
   if(built)return built;
   if(request.method==='OPTIONS')return json({});
