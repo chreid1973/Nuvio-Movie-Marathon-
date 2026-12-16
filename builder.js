@@ -9,7 +9,7 @@ function providerURL(input,env){const u=new URL(input);const hosts=(env.PROVIDER
 export class MarathonPlaylist {
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
  async fetch(request){
-  const route=new URL(request.url).pathname;
+  const route=decodeURIComponent(new URL(request.url).pathname);
   if(request.method==="POST"&&route==="/create"){
    if(await this.ctx.storage.get("playlist"))return reply({error:"Already exists"},409);
    await this.ctx.storage.put("playlist",await request.json());return reply({ok:true});
@@ -30,6 +30,7 @@ export async function builder(request,env){
  const u=new URL(request.url), path=u.pathname;
  if(path==="/"||path==="/builder")return new Response(PAGE,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://image.tmdb.org; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
  if(path.startsWith("/p/")){
+  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, DELETE, OPTIONS","Access-Control-Allow-Headers":"*"}});
   const [, ,id,...rest]=path.split("/");if(!validId(id)||!env.PLAYLISTS)return reply({error:"Not found"},404);
   const route="/"+rest.join("/");if(route==="/create")return reply({error:"Not found"},404);
   return env.PLAYLISTS.get(env.PLAYLISTS.idFromName(id)).fetch(new Request("https://playlist.internal"+route,request));
@@ -61,7 +62,7 @@ export async function builder(request,env){
    return reply({manifest:u.origin+"/p/"+id+"/manifest.json",manage});
   }
   return reply({error:"Not found"},404);
- }catch(e){return reply({error: e instanceof SyntaxError?"Invalid request":String(e.message||"Request failed").slice(0,160)},400);}
+ }catch(e){return reply({error: e instanceof SyntaxError?"Invalid request":(["Provider must be an approved HTTPS manifest host.","Movie search unavailable","Invalid movie selection","Could not verify movie metadata","A selected movie has no IMDb ID","Could not save playlist"].includes(e.message)?e.message:"Request failed; check configuration.")},400);}
 }
 const PAGE=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Movie Marathon | 3HPM</title><style>
 *{box-sizing:border-box}body{background:#11131a;color:#f5f5f7;font:16px system-ui;margin:0}main{max-width:750px;margin:auto;padding:28px 18px}h1{font-size:clamp(32px,8vw,62px);letter-spacing:-.06em;margin:0;color:#f8cb75}h2{font-size:19px}p,small{color:#b9bdc9}section{background:#1c202b;border:1px solid #373d4b;border-radius:16px;padding:18px;margin:18px 0}label{display:block;margin:12px 0 5px}input{width:100%;padding:13px;background:#11131a;color:white;border:1px solid #555d70;border-radius:8px;font:inherit}button{background:#f8cb75;color:#171717;border:0;border-radius:8px;padding:11px;font:600 14px system-ui;cursor:pointer}button:disabled{opacity:.5}button.secondary{background:#353d4f;color:white}.row{display:flex;gap:8px;align-items:center;margin:10px 0}.row input,.grow{flex:1;min-width:0}.movie{border-bottom:1px solid #373d4b;padding:8px 0}.movie img{width:45px;border-radius:5px}.movie span{overflow-wrap:anywhere}#status{white-space:pre-wrap}#output{overflow-wrap:anywhere}a{color:#f8cb75}footer{font-size:13px;color:#aeb4c2}
