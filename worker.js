@@ -1,3 +1,5 @@
+import { builder, MarathonPlaylist } from "./builder.js";
+export { MarathonPlaylist };
 const ID = '3hpm-marathon-test-long';
 const CATALOG = 'marathon-test';
 const SAMPLE = 'https://uploads.video-commander.com/sample/BigBuckBunny.mp4';
@@ -7,7 +9,7 @@ const films = [
   { title: 'Long Test Clip 3' },
 ];
 const manifest = {
-  id: 'ca.3hpm.movie-marathon.test', version: '0.2.0',
+  id: 'ca.3hpm.movie-marathon.test', version: '0.3.0',
   name: '3HPM Movie Marathon (POC)',
   description: 'Three full-length sample videos presented as a virtual series to test sequential autoplay.',
   types: ['series'], resources: ['catalog', {name:'meta',types:['series'],idPrefixes:[ID]}, {name:'stream',types:['series'],idPrefixes:[ID]}],
@@ -58,6 +60,8 @@ async function privateQueue(request,env,path){
 }
 
 export default {async fetch(request,env){
+  const built=await builder(request,env);
+  if(built)return built;
   if(request.method==='OPTIONS')return json({});
   if(request.method!=='GET')return json({error:'Method not allowed'},405);
   const path=decodeURIComponent(new URL(request.url).pathname);
